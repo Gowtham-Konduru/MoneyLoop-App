@@ -10,20 +10,20 @@ on:
 jobs:
   unit-tests:
     name: 🧪 Unit Tests (300+ Test Cases)
-    uses: ./.github/workflows/unit-tests.yml@main
+    uses: ./.github/workflows/unit-tests.yml
 
   selenium-tests:
     name: 🌐 Selenium UI Tests (300+ Test Cases)
-    uses: ./.github/workflows/selenium-tests.yml@main
+    uses: ./.github/workflows/selenium-tests.yml
 
   appium-tests:
     name: 📱 Appium Mobile Tests (300+ Test Cases)
-    uses: ./.github/workflows/appium-tests.yml@main
+    uses: ./.github/workflows/appium-tests.yml
 
   vulnerability-tests:
     name: 🔐 Vulnerability & Security Tests (300+ Test Cases)
-    uses: ./.github/workflows/vulnerability-tests.yml@main
+    uses: ./.github/workflows/vulnerability-tests.yml
 
   load-tests:
     name: ⚡ Load & Performance Tests (300+ VU Iterations)
-    uses: ./.github/workflows/load-tests.yml@main
+    uses: ./.github/workflows/load-tests.yml

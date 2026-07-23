@@ -6,6 +6,7 @@ on:
   pull_request:
     branches: [ main, master, develop ]
   workflow_dispatch:
+  workflow_call:
   schedule:
     - cron: '0 4 * * 2'   # Every Tuesday at 4AM UTC
 
