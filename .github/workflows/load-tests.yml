@@ -6,8 +6,6 @@ on:
   pull_request:
     branches: [ main, master ]
   workflow_dispatch:
-  schedule:
-    - cron: '0 5 * * 0'   # Every Sunday at 5AM UTC
 
 jobs:
   load-tests-k6:
@@ -40,6 +38,10 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y k6
           k6 version
+
+      - name: Install backend dependencies for load test
+        run: npm ci
+        working-directory: ./backend
 
       - name: Start Backend Server for Load Testing
         run: |
@@ -181,9 +183,6 @@ jobs:
           path: load-test-results/
           retention-days: 30
 
-  # ─────────────────────────────────────────────────────────────────────
-  # PERFORMANCE TESTS using pytest + locust (Python)
-  # ─────────────────────────────────────────────────────────────────────
   performance-tests-locust:
     name: 🐛 Locust Performance Tests
     runs-on: ubuntu-latest
@@ -211,6 +210,10 @@ jobs:
             pytest-html==4.1.1 \
             requests==2.31.0 \
             Faker==22.0.0
+
+      - name: Install backend dependencies for Locust
+        run: npm ci
+        working-directory: ./backend
 
       - name: Start Backend Server
         run: |

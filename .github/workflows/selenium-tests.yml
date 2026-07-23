@@ -6,8 +6,6 @@ on:
   pull_request:
     branches: [ main, master, develop ]
   workflow_dispatch:
-  schedule:
-    - cron: '0 3 * * 1'   # Every Monday at 3AM UTC
 
 jobs:
   selenium-tests:
@@ -35,19 +33,12 @@ jobs:
         with:
           python-version: '3.11'
 
-      - name: Install system dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            google-chrome-stable \
-            chromium-browser \
-            xvfb \
-            libxi6 \
-            libgconf-2-4 \
-            libxss1 \
-            libxtst6
+      - name: Setup Chrome for Selenium
+        uses: browser-actions/setup-chrome@v1
+        with:
+          chrome-version: stable
 
-      - name: Install Selenium and Python test dependencies
+      - name: Install Python test dependencies
         run: |
           pip install \
             selenium==4.18.1 \
@@ -94,7 +85,7 @@ jobs:
           app.use(express.json());
           app.get('/health', (req, res) => res.json({ success: true, message: 'MoneyLoop Backend API is running' }));
           app.post('/api/v1/auth/login', (req, res) => {
-            const { identifier, password } = req.body;
+            const { identifier, password } = req.body || {};
             if (password === 'Test@123!') {
               res.json({ success: true, data: { user: { id: 1, username: 'testuser', email: identifier }, token: 'mock_jwt_token_for_selenium_tests' } });
             } else {
@@ -123,9 +114,6 @@ jobs:
 
       - name: Run Selenium Tests
         run: |
-          export DISPLAY=:99
-          Xvfb :99 -screen 0 1920x1080x24 &
-          sleep 2
           cd tests/selenium
           python -m pytest test_moneyloop_selenium.py \
             -v \
