@@ -1,4 +1,4 @@
-import { User, Calendar, CreditCard, Zap, LogOut, FileText, Sparkles, Trash2, RefreshCcw, Pencil, Save, X, Settings, Shield, Bell, Globe, DollarSign, Lock, Mail } from 'lucide-react';
+import { User, Calendar, CreditCard, Zap, LogOut, FileText, Sparkles, Trash2, RefreshCcw, Pencil, Save, X, Settings, Shield, Bell, Globe, DollarSign, Lock, Mail, Phone } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFinance } from '../context/FinanceContext';
 import React, { useState, useEffect } from 'react';
@@ -219,16 +219,16 @@ export default function Profile({ user, onLogout }: ProfileProps) {
               </div>
 
               <div className="space-y-2">
-                <label className="text-sm font-bold text-gray-700 ml-1">Email</label>
+                <label className="text-sm font-bold text-gray-700 ml-1">Phone Number</label>
                 <div className="relative group">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-[#1B4FFF] transition-colors" />
+                  <Phone className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400 group-focus-within:text-[#1B4FFF] transition-colors" />
                   <input
-                    type="email"
+                    type="tel"
                     value={profileData.phoneNumber}
                     onChange={(e) => setProfileData({ ...profileData, phoneNumber: e.target.value })}
                     disabled={!isEditing}
                     className={`w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-transparent rounded-2xl focus:bg-white focus:border-[#1B4FFF] focus:ring-4 focus:ring-[#1B4FFF]/10 transition-all outline-none font-medium text-gray-900 ${!isEditing && 'opacity-70 cursor-not-allowed'}`}
-                    placeholder="Enter your email"
+                    placeholder="Enter your phone number"
                   />
                 </div>
               </div>

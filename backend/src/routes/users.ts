@@ -39,16 +39,15 @@ router.get('/profile', async (req: Request, res: Response) => {
       message: 'User profile retrieved successfully',
       data: {
         user: {
-          id: user.id,
+          id: user.user_id,
           email: user.email,
-          firstName: user.first_name,
-          lastName: user.last_name,
-          avatar: user.avatar,
-          isEmailVerified: user.is_email_verified,
-          lastLoginAt: user.last_login_at,
+          username: user.username,
+          phoneNumber: user.phone_number,
+          firstName: user.username,
+          lastName: '',
           createdAt: user.created_at,
           preferences: preferences || {
-            currency: 'USD',
+            currency: 'INR',
             language: 'en',
             timezone: 'UTC',
             notifications: { email: true, push: true, budgetAlerts: true, weeklyReports: true },
@@ -257,6 +256,56 @@ router.get('/stats', async (req: Request, res: Response) => {
     return;
   } catch (error) {
     logger.error('Get stats error:', error);
+    res.status(401).json({
+      success: false,
+      message: 'Invalid or expired token',
+      timestamp: new Date().toISOString()
+    });
+    return;
+  }
+});
+
+// Create a notification (from frontend actions like goal/bill creation)
+router.post('/notifications', async (req: Request, res: Response) => {
+  try {
+    const authHeader = req.headers.authorization;
+    const token = JWTUtils.extractTokenFromHeader(authHeader);
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: 'Access token is required',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    const decoded = JWTUtils.verifyToken(token);
+    const { title, message, type = 'info' } = req.body;
+
+    if (!title || !message) {
+      return res.status(400).json({
+        success: false,
+        message: 'Title and message are required',
+        timestamp: new Date().toISOString()
+      });
+    }
+
+    const result = await db.createNotification({
+      user_id: parseInt(decoded.userId),
+      title,
+      message,
+      type
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Notification created successfully',
+      data: { id: result.insertId },
+      timestamp: new Date().toISOString()
+    });
+    return;
+  } catch (error) {
+    logger.error('Create notification error:', error);
     res.status(401).json({
       success: false,
       message: 'Invalid or expired token',

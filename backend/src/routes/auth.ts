@@ -88,6 +88,14 @@ router.post('/register', registerValidation, async (req: Request, res: Response)
       theme: 'light'
     });
 
+    // Create welcome notification
+    await db.createNotification({
+      user_id: result.insertId,
+      title: '🎉 Welcome to MoneyLoop!',
+      message: `Hi ${username || email}! Your account is set up and ready. Start by adding your first transaction or setting a budget goal.`,
+      type: 'success'
+    });
+
     logger.info(`User registered: ${email}`);
 
     // Send welcome email
@@ -165,8 +173,16 @@ router.post('/login', loginValidation, async (req: Request, res: Response) => {
 
     logger.info(`User logged in: ${user.email}`);
 
+    // Create real-time login notification
+    const loginTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    await db.createNotification({
+      user_id: user.user_id,
+      title: '🔐 New Login Detected',
+      message: `Welcome back, ${user.username}! You logged in at ${loginTime}.`,
+      type: 'info'
+    });
+
     // Send login notification email
-    const loginTime = new Date().toLocaleString();
     await emailService.sendLoginNotification(user.email, user.username, loginTime);
 
     res.status(200).json({
@@ -277,6 +293,15 @@ router.post('/google-login', async (req: Request, res: Response) => {
       lastName: ''
     });
 
+    // Create real-time login notification for Google login
+    const googleLoginTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+    await db.createNotification({
+      user_id: user.user_id,
+      title: '🔐 Google Login Detected',
+      message: `Welcome back, ${user.username}! You signed in via Google at ${googleLoginTime}.`,
+      type: 'info'
+    });
+
     logger.info(`User logged in via Google: ${user.email}`);
 
     res.status(200).json({
@@ -347,17 +372,20 @@ router.post('/change-password', [
       });
     }
 
-    // In a real app, use bcrypt.compare
-    if (user.password !== currentPassword) {
+    // Verify current password using bcrypt
+    const isCurrentPasswordValid = await bcrypt.compare(currentPassword, user.password);
+    if (!isCurrentPasswordValid) {
       return res.status(401).json({
         success: false,
-        message: 'Current password incorrect',
+        message: 'Current password is incorrect',
         timestamp: new Date().toISOString()
       });
     }
 
-    // Update password
-    await db.updateUser(user.user_id, { password: newPassword });
+    // Hash the new password before storing
+    const saltRounds = parseInt(process.env.BCRYPT_ROUNDS || '12');
+    const hashedNewPassword = await bcrypt.hash(newPassword, saltRounds);
+    await db.updateUser(user.user_id, { password: hashedNewPassword });
 
     logger.info(`Password changed for user: ${user.email}`);
 
@@ -614,8 +642,25 @@ router.post('/forgot-password/reset-password', resetPasswordValidation, async (r
     // Delete OTP after successful reset
     await db.deleteOtp(email);
 
-    // Send password reset confirmation email
-    await emailService.sendPasswordResetConfirmation(email);
+    const resetTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+    // Send password reset confirmation email (with username + time)
+    await emailService.sendPasswordResetConfirmation(email, user.username, resetTime);
+
+    // Also send a login security alert email so user knows their account was accessed
+    await emailService.sendLoginNotification(
+      email,
+      user.username,
+      `${resetTime} (via Forgot Password)`
+    );
+
+    // Create in-app notification for password reset
+    await db.createNotification({
+      user_id: user.user_id,
+      title: '🔑 Password Changed Successfully',
+      message: `Your password was reset at ${resetTime} using OTP verification. If this wasn't you, contact support immediately.`,
+      type: 'warning'
+    });
 
     logger.info(`Password reset completed for user: ${user.email}`);
 
@@ -639,6 +684,41 @@ router.post('/forgot-password/reset-password', resetPasswordValidation, async (r
 // Logout
 router.post('/logout', async (req: Request, res: Response) => {
   try {
+    // Try to get user info from token to send logout email
+    const authHeader = req.headers.authorization;
+    const token = JWTUtils.extractTokenFromHeader(authHeader);
+
+    if (token) {
+      try {
+        const decoded = JWTUtils.verifyToken(token);
+        const user = await db.getUserById(parseInt(decoded.userId));
+
+        if (user) {
+          const logoutTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' });
+
+          // Send logout email notification (fire-and-forget, don't block logout)
+          emailService.sendLogoutNotification(user.email, user.username, logoutTime).catch((err) => {
+            logger.error('Failed to send logout email:', err);
+          });
+
+          // Create in-app logout notification
+          db.createNotification({
+            user_id: user.user_id,
+            title: '🔓 Logged Out Successfully',
+            message: `You have been logged out at ${logoutTime}. If this wasn't you, please contact support.`,
+            type: 'warning'
+          }).catch((err) => {
+            logger.error('Failed to create logout notification:', err);
+          });
+
+          logger.info(`User logged out: ${user.email}`);
+        }
+      } catch {
+        // Token invalid or expired — still proceed with logout
+        logger.warn('Logout called with invalid/expired token');
+      }
+    }
+
     res.status(200).json({
       success: true,
       message: 'Logout successful',

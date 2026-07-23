@@ -189,6 +189,17 @@ export class ApiService {
     });
   }
 
+  async createNotification(data: {
+    title: string;
+    message: string;
+    type?: 'info' | 'warning' | 'success' | 'error';
+  }): Promise<ApiResponse<any>> {
+    return this.request<any>('/users/notifications', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
   async updateUserProfile(userData: {
     username?: string;
     email?: string;

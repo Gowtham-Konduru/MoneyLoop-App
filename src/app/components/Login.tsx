@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { Bot, Mail, Lock, Eye, EyeOff, ArrowRight, Sparkles, TrendingUp, PieChart, Wallet } from 'lucide-react';
 

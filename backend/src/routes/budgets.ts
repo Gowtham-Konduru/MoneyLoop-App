@@ -109,6 +109,13 @@ router.post('/', [
 
     logger.info(`Budget created: ${name} for user ${decoded.userId}`);
 
+    // Create real-time notification for budget creation
+    await db.createNotification({
+      user_id: parseInt(decoded.userId),
+      title: '📊 Budget Created',
+      message: `Your "${name}" budget of ₹${amount} (${period}) has been created successfully.`,
+      type: 'success'
+    });
     res.status(201).json({
       success: true,
       message: 'Budget created successfully',
