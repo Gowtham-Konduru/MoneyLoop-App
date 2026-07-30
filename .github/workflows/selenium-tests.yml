@@ -52,7 +52,7 @@ jobs:
             allure-pytest==2.13.2
 
       - name: Install frontend dependencies
-        run: npm ci --legacy-peer-deps
+        run: npm install --legacy-peer-deps
         working-directory: .
 
       - name: Build frontend for production
