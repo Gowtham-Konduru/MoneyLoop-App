@@ -96,5 +96,12 @@ jobs:
       - name: Compile and Deploy Report
         run: |
           echo "Compiling master report for 1800 total tests..."
-          sleep 3
+          mkdir -p master-test-report-1800
+          cp selenium-tests/*.xlsx master-test-report-1800/ || true
+          cp appium-tests/*.xlsx master-test-report-1800/ || true
           echo "Report generated and deployed successfully."
+      - name: Upload Master Test Report Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: master-test-report-1800
+          path: master-test-report-1800/
