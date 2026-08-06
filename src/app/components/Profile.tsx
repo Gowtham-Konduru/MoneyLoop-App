@@ -1,4 +1,4 @@
-import { User, Calendar, CreditCard, Zap, LogOut, FileText, Sparkles, Trash2, RefreshCcw, Pencil, Save, X, Settings, Shield, Bell, Globe, DollarSign, Lock, Mail, Phone } from 'lucide-react';
+import { User, LogOut, FileText, Sparkles, Zap, Trash2, RefreshCcw, Pencil, Save, X, Phone } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useFinance } from '../context/FinanceContext';
 import React, { useState, useEffect } from 'react';
@@ -6,24 +6,17 @@ import { apiService } from '../services/api';
 import { toast } from 'sonner';
 
 interface ProfileProps {
-  user: { name: string, email: string } | null;
+  user: { name: string, email: string, subscription_tier?: string } | null;
   onLogout: () => void;
 }
 
 export default function Profile({ user, onLogout }: ProfileProps) {
   const displayUser = user || { name: 'User', email: 'user@email.com' };
   const { clearAllData } = useFinance();
-  const [activeSection, setActiveSection] = useState<'info' | 'security' | 'settings'>('info');
   const [isEditing, setIsEditing] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [passwords, setPasswords] = useState({ current: '', new: '', confirm: '' });
-  const [securitySettings, setSecuritySettings] = useState({
-    twoFactor: false,
-    alerts: true
-  });
   const [profileData, setProfileData] = useState({
     name: displayUser.name,
     email: displayUser.email,
@@ -81,33 +74,7 @@ export default function Profile({ user, onLogout }: ProfileProps) {
     }
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passwords.new !== passwords.confirm) {
-      toast.error('New passwords do not match');
-      return;
-    }
-    setIsLoading(true);
-    try {
-      const response = await apiService.changePassword(passwords.current, passwords.new);
-      if (response.success) {
-        toast.success('Password changed successfully');
-        setPasswords({ current: '', new: '', confirm: '' });
-        setShowPasswordForm(false);
-      }
-    } catch (error: any) {
-      toast.error(error.message || 'Failed to change password');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
-  const toggleSecuritySetting = (setting: 'twoFactor' | 'alerts') => {
-    const newVal = !securitySettings[setting];
-    setSecuritySettings({ ...securitySettings, [setting]: newVal });
-    toast.success(`${setting === 'twoFactor' ? 'Two-Factor Auth' : 'Security Alerts'} ${newVal ? 'enabled' : 'disabled'}`);
-    // In a real app, you'd call apiService.updateUserPreferences here
-  };
 
   return (
     <div className="p-4 md:p-8 max-w-6xl mx-auto space-y-8 pb-24 md:pb-8">
@@ -120,26 +87,41 @@ export default function Profile({ user, onLogout }: ProfileProps) {
             </div>
             <h3 className="text-xl font-bold text-gray-900">{profileData.name}</h3>
             <p className="text-sm text-gray-500 truncate">{profileData.email}</p>
+            
+            {/* Subscription Tier Badge */}
+            <div className="mt-3 flex justify-center md:justify-start">
+              {(() => {
+                const tier = user?.subscription_tier || 'free';
+                if (tier === 'pro') {
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-violet-600 via-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30 animate-pulse">
+                      <Zap className="w-3.5 h-3.5 text-yellow-300 fill-yellow-300" />
+                      PRO MEMBER
+                    </span>
+                  );
+                } else if (tier === 'family') {
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-extrabold bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 text-white shadow-lg shadow-orange-500/30 animate-pulse">
+                      <Sparkles className="w-3.5 h-3.5 text-yellow-200 fill-yellow-200" />
+                      FAMILY PLAN
+                    </span>
+                  );
+                } else {
+                  return (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold bg-gray-100 text-gray-600 border border-gray-200">
+                      STARTER (FREE)
+                    </span>
+                  );
+                }
+              })()}
+            </div>
           </div>
 
           <nav className="space-y-1">
-            {[
-              { id: 'info', icon: User, label: 'Personal Info' },
-              { id: 'security', icon: Shield, label: 'Security' },
-              { id: 'settings', icon: Settings, label: 'Settings' },
-            ].map((item) => (
-              <button
-                key={item.id}
-                onClick={() => setActiveSection(item.id as any)}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-sm font-semibold ${activeSection === item.id
-                    ? 'bg-[#1B4FFF] text-white shadow-lg shadow-[#1B4FFF]/20'
-                    : 'text-gray-600 hover:bg-gray-50 hover:text-[#1B4FFF]'
-                  }`}
-              >
-                <item.icon className={`w-5 h-5 ${activeSection === item.id ? 'text-white' : 'text-gray-400'}`} />
-                {item.label}
-              </button>
-            ))}
+            <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-[#1B4FFF] text-white shadow-lg shadow-[#1B4FFF]/20">
+              <User className="w-5 h-5 text-white" />
+              <span className="text-sm font-semibold">Personal Info</span>
+            </div>
           </nav>
 
           <div className="pt-4 px-2">
@@ -155,15 +137,11 @@ export default function Profile({ user, onLogout }: ProfileProps) {
         {/* Content Area */}
         <div className="flex-1 space-y-8">
           <div>
-            <h1 className="text-3xl font-black text-gray-900 tracking-tight">
-              {activeSection === 'info' ? 'Profile Settings' : activeSection === 'security' ? 'Security Center' : 'App Settings'}
-            </h1>
-            <p className="text-sm text-gray-500 font-medium">
-              {activeSection === 'info' ? 'Manage your account settings and preferences' : activeSection === 'security' ? 'Keep your account secure and private' : 'Customize your application experience'}
-            </p>
+            <h1 className="text-3xl font-black text-gray-900 tracking-tight">Profile Settings</h1>
+            <p className="text-sm text-gray-500 font-medium">Manage your account settings and preferences</p>
           </div>
 
-          {activeSection === 'info' && (
+          {(
             <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-gray-100 shadow-xl space-y-8">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-bold text-gray-800">Personal Information</h2>
@@ -254,183 +232,7 @@ export default function Profile({ user, onLogout }: ProfileProps) {
             </div>
           )}
 
-          {activeSection === 'security' && (
-            <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-gray-100 shadow-xl space-y-8">
-              <h2 className="text-xl font-bold text-gray-800">Security Settings</h2>
-
-              <div className="space-y-6">
-                {/* Password Section */}
-                <div className="p-6 rounded-2xl bg-gray-50 border border-transparent hover:border-indigo-100 transition-all space-y-4">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-4">
-                      <div className="p-3 bg-white rounded-xl shadow-sm text-indigo-600">
-                        <Lock className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <p className="font-bold text-gray-900">Account Password</p>
-                        <p className="text-xs text-gray-500 font-medium">Last changed 3 months ago</p>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => setShowPasswordForm(!showPasswordForm)}
-                      className="px-4 py-2 bg-white text-gray-700 border border-gray-200 rounded-lg text-xs font-bold hover:bg-gray-50 transition-all"
-                    >
-                      {showPasswordForm ? 'Cancel' : 'Change Password'}
-                    </button>
-                  </div>
-
-                  {showPasswordForm && (
-                    <form onSubmit={handleChangePassword} className="space-y-4 pt-4 border-t border-gray-200 animate-in fade-in slide-in-from-top-4 duration-300">
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <div className="space-y-1">
-                          <label className="text-xs font-bold text-gray-600 ml-1">Current Password</label>
-                          <input
-                            type="password"
-                            required
-                            value={passwords.current}
-                            onChange={(e) => setPasswords({ ...passwords, current: e.target.value })}
-                            className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:border-[#1B4FFF] outline-none text-sm font-medium"
-                            placeholder="••••••••"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-xs font-bold text-gray-600 ml-1">New Password</label>
-                          <input
-                            type="password"
-                            required
-                            value={passwords.new}
-                            onChange={(e) => setPasswords({ ...passwords, new: e.target.value })}
-                            className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:border-[#1B4FFF] outline-none text-sm font-medium"
-                            placeholder="Min 6 characters"
-                          />
-                        </div>
-                      </div>
-                      <div className="space-y-1">
-                        <label className="text-xs font-bold text-gray-600 ml-1">Confirm New Password</label>
-                        <input
-                          type="password"
-                          required
-                          value={passwords.confirm}
-                          onChange={(e) => setPasswords({ ...passwords, confirm: e.target.value })}
-                          className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl focus:border-[#1B4FFF] outline-none text-sm font-medium"
-                          placeholder="••••••••"
-                        />
-                      </div>
-                      <motion.button
-                        whileHover={{ scale: 1.02 }}
-                        whileTap={{ scale: 0.98 }}
-                        disabled={isLoading}
-                        type="submit"
-                        className="w-full py-3 bg-[#1B4FFF] text-white rounded-xl font-bold text-sm shadow-lg shadow-[#1B4FFF]/20 flex items-center justify-center gap-2"
-                      >
-                        {isLoading ? <RefreshCcw className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                        Update Password
-                      </motion.button>
-                    </form>
-                  )}
-                </div>
-
-                {/* 2FA Section */}
-                <div className="flex items-center justify-between p-6 rounded-2xl bg-gray-50 border border-transparent hover:border-indigo-100 transition-all">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-white rounded-xl shadow-sm text-indigo-600">
-                      <Shield className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="font-bold text-gray-900">Two-Factor Authentication</p>
-                      <p className="text-xs text-gray-500 font-medium">Add an extra layer of protection</p>
-                    </div>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="sr-only peer"
-                      checked={securitySettings.twoFactor}
-                      onChange={() => toggleSecuritySetting('twoFactor')}
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1B4FFF]"></div>
-                  </label>
-                </div>
-
-                {/* Alerts Section */}
-                <div className="flex items-center justify-between p-6 rounded-2xl bg-gray-50 border border-transparent hover:border-indigo-100 transition-all">
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-white rounded-xl shadow-sm text-indigo-600">
-                      <Bell className="w-5 h-5" />
-                    </div>
-                    <div>
-                      <p className="font-bold text-gray-900">Security Alerts</p>
-                      <p className="text-xs text-gray-500 font-medium">Get notified of suspicious activity</p>
-                    </div>
-                  </div>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="sr-only peer"
-                      checked={securitySettings.alerts}
-                      onChange={() => toggleSecuritySetting('alerts')}
-                    />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1B4FFF]"></div>
-                  </label>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'settings' && (
-            <div className="bg-white rounded-[2.5rem] p-8 md:p-10 border border-gray-100 shadow-xl space-y-8">
-              <h2 className="text-xl font-bold text-gray-800">Application Preferences</h2>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-gray-700 ml-1">Default Currency</label>
-                  <div className="relative">
-                    <DollarSign className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <select className="w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-transparent rounded-2xl focus:bg-white focus:border-[#1B4FFF] transition-all outline-none font-medium text-gray-900 appearance-none" defaultValue="INR">
-                      <option value="USD">USD ($)</option>
-                      <option value="EUR">EUR (€)</option>
-                      <option value="GBP">GBP (£)</option>
-                      <option value="INR">INR (₹)</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-bold text-gray-700 ml-1">Language</label>
-                  <div className="relative">
-                    <Globe className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
-                    <select className="w-full pl-12 pr-4 py-4 bg-gray-50 border-2 border-transparent rounded-2xl focus:bg-white focus:border-[#1B4FFF] transition-all outline-none font-medium text-gray-900 appearance-none">
-                      <option>English (US)</option>
-                      <option>Spanish</option>
-                      <option>French</option>
-                      <option>German</option>
-                    </select>
-                  </div>
-                </div>
-              </div>
-
-              <div className="space-y-4">
-                <h3 className="text-sm font-bold text-gray-500 uppercase tracking-wider ml-1">Notification Settings</h3>
-                {[
-                  { label: 'Push Notifications', desc: 'Receive real-time alerts on your device', checked: true },
-                  { label: 'Email Reports', desc: 'Weekly summary of your finances', checked: false },
-                  { label: 'Budget Alerts', desc: 'Notifications when you reach 80% limit', checked: true },
-                ].map((item) => (
-                  <div key={item.label} className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm font-bold text-gray-800">{item.label}</p>
-                      <p className="text-xs text-gray-500 font-medium">{item.desc}</p>
-                    </div>
-                    <label className="relative inline-flex items-center cursor-pointer">
-                      <input type="checkbox" className="sr-only peer" defaultChecked={item.checked} />
-                      <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1B4FFF]"></div>
-                    </label>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeSection === 'info' && (
+          {(
             <div className="p-6 rounded-3xl bg-red-50 border border-red-100 flex items-center justify-between gap-4">
               <div className="flex items-start gap-4">
                 <div className="p-3 bg-white rounded-2xl shadow-sm">

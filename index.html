@@ -1,16 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
 
-  <!DOCTYPE html>
-  <html lang="en">
-    <head>
-      <meta charset="UTF-8" />
-      <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-      <title>Budget Analyzer App</title>
-      <style>html, body { height: 100%; margin: 0; } #root { height: 100%; }</style>
-    </head>
+<head>
+  <meta charset="UTF-8" />
+  <!-- maximum-scale=1 prevents iOS from zooming on input focus (which causes a layout jump/blink) -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1B4FFF" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>MoneyLoop — AI Finance</title>
+  <style>
+    /* Use dynamic viewport height (dvh) so the layout fills the screen correctly
+       even when the mobile browser address bar appears / disappears.
+       Falls back to 100% for browsers that don't support dvh. */
+    html,
+    body {
+      height: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      margin: 0;
+      padding: 0;
+      background-color: #030213; /* Match theme background to avoid white flash */
+      overscroll-behavior: none;
+      -webkit-overflow-scrolling: touch;
+      /* Improve rendering performance */
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
 
-    <body>
-      <div id="root"></div>
-      <script type="module" src="/src/main.tsx"></script>
-    </body>
-  </html>
-  
+    #root {
+      height: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
+      overscroll-behavior-y: contain;
+      /* Force hardware acceleration and prevent blinking */
+      transform: translate3d(0, 0, 0);
+      backface-visibility: hidden;
+      perspective: 1000px;
+    }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+  <script type="module" src="/src/main.tsx"></script>
+</body>
+
+</html>

@@ -53,7 +53,13 @@ export const errorHandler = (
     message = 'Invalid ID format';
   }
 
-  // Duplicate key error
+  // Duplicate key error (MySQL)
+  if (err.name === 'Error' && (err as any).code === 'ER_DUP_ENTRY') {
+    statusCode = 400;
+    message = 'Duplicate field value';
+  }
+
+  // Duplicate key error (Generic/Other)
   if (err.name === 'MongoError' && (err as any).code === 11000) {
     statusCode = 400;
     message = 'Duplicate field value';

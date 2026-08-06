@@ -18,9 +18,10 @@ import userRoutes from './routes/users';
 import transactionRoutes from './routes/transactions';
 import budgetRoutes from './routes/budgets';
 import analyticsRoutes from './routes/analytics';
+import paymentRoutes from './routes/payment';
 
 const app = express();
-const PORT = process.env.PORT || 3001;
+const PORT = Number(process.env.PORT) || 3001;
 
 // Rate limiting
 const limiter = rateLimit({
@@ -36,8 +37,27 @@ const limiter = rateLimit({
 });
 
 // Middleware — CORS must come before helmet
+const allowedOrigins = [
+  process.env.CORS_ORIGIN || 'http://localhost:5173',
+  'http://localhost',          // Android local development
+  'https://localhost',         // Capacitor Android HTTPS scheme
+  'capacitor://localhost',      // iOS local development
+  'http://localhost:3000',      // Alternative web port
+];
+
 app.use(cors({
-  origin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  origin: (origin, callback) => {
+    // Development mode: Allow all origins
+    if (process.env.NODE_ENV === 'development' || !origin) {
+      return callback(null, true);
+    }
+
+    if (allowedOrigins.indexOf(origin) !== -1) {
+      callback(null, true);
+    } else {
+      callback(new Error('Not allowed by CORS'));
+    }
+  },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
@@ -54,6 +74,12 @@ app.use(morgan('combined', { stream: { write: (message) => logger.info(message.t
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 app.use(limiter);
+
+// Log all incoming requests for debugging
+app.use((req, res, next) => {
+  logger.info(`[Incoming Request] ${req.method} ${req.url} - Origin: ${req.get('origin') || 'N/A'}`);
+  next();
+});
 
 // Health check endpoint
 app.get('/health', (req, res) => {
@@ -72,6 +98,19 @@ app.use('/api/v1/users', userRoutes);
 app.use('/api/v1/transactions', transactionRoutes);
 app.use('/api/v1/budgets', budgetRoutes);
 app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/api/v1/payment', paymentRoutes);
+
+// Serve static files from the frontend build directory
+const frontendPath = path.join(__dirname, '../../dist');
+app.use(express.static(frontendPath));
+
+// Handle SPA routing - send all non-API requests to index.html
+app.get('*', (req, res, next) => {
+  if (req.path.startsWith('/api/') || req.path === '/health') {
+    return next();
+  }
+  res.sendFile(path.join(frontendPath, 'index.html'));
+});
 
 // API Documentation
 app.get('/api/v1', (req, res) => {
@@ -96,11 +135,11 @@ app.use(notFoundHandler);
 app.use(errorHandler);
 
 // Start server
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   logger.info(`🚀 MoneyLoop Backend Server Starting...`);
   logger.info(`📊 Server running on port ${PORT} in ${process.env.NODE_ENV || 'development'} mode`);
-  logger.info(`🔗 API available at: http://localhost:${PORT}/api/v1`);
-  logger.info(`🏥 Health check: http://localhost:${PORT}/health`);
+  logger.info(`🔗 API available at: http://0.0.0.0:${PORT}/api/v1`);
+  logger.info(`🏥 Health check: http://0.0.0.0:${PORT}/health`);
   logger.info(`🌐 CORS enabled for: ${process.env.CORS_ORIGIN || 'http://localhost:5173'}`);
   logger.info(`✅ MoneyLoop Backend is ready!`);
 });

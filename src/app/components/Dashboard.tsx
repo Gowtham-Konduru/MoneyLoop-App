@@ -15,7 +15,7 @@ const savingsTips = [
   { icon: '💡', tip: 'Based on your salary, you can afford ₹2,000 more for investments.', color: 'from-blue-500 to-cyan-600' },
 ];
 
-export default function Dashboard({ user, onLogout, onViewTransactions }: any) {
+export default function Dashboard({ user, onLogout, onViewTransactions, onNavigateToSettings }: any) {
   const displayUser = user || { name: 'John Doe', email: 'johndoe@email.com' };
   const [selectedPeriod, setSelectedPeriod] = useState('month');
   const [activeModal, setActiveModal] = useState<string | null>(null);
@@ -43,7 +43,8 @@ export default function Dashboard({ user, onLogout, onViewTransactions }: any) {
 
   useEffect(() => {
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 10000);
+    // Use a longer interval for mobile stability
+    const interval = setInterval(fetchNotifications, 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -221,8 +222,8 @@ export default function Dashboard({ user, onLogout, onViewTransactions }: any) {
                   <button
                     key={item.label}
                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-sm font-semibold ${item.active
-                        ? 'bg-indigo-900 text-white shadow-md shadow-indigo-200'
-                        : 'text-gray-600 hover:bg-gray-50 hover:text-indigo-600'
+                      ? 'bg-indigo-900 text-white shadow-md shadow-indigo-200'
+                      : 'text-gray-600 hover:bg-gray-50 hover:text-indigo-600'
                       }`}
                   >
                     <item.icon className={`w-5 h-5 ${item.active ? 'text-white' : 'text-gray-400'}`} />
@@ -331,9 +332,9 @@ export default function Dashboard({ user, onLogout, onViewTransactions }: any) {
                   onClick={() => !n.is_read && markAsRead(n.id)}
                 >
                   <div className={`p-2 rounded-xl ${n.type === 'success' ? 'bg-green-100 text-green-600' :
-                      n.type === 'warning' ? 'bg-orange-100 text-orange-600' :
-                        n.type === 'error' ? 'bg-red-100 text-red-600' :
-                          'bg-blue-100 text-blue-600'
+                    n.type === 'warning' ? 'bg-orange-100 text-orange-600' :
+                      n.type === 'error' ? 'bg-red-100 text-red-600' :
+                        'bg-blue-100 text-blue-600'
                     }`}>
                     <Bell className="w-6 h-6" />
                   </div>
@@ -368,35 +369,6 @@ export default function Dashboard({ user, onLogout, onViewTransactions }: any) {
           </div>
         );
 
-      case 'Settings':
-        return (
-          <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <span className="text-gray-700 font-medium">Email Notifications</span>
-              <input type="checkbox" defaultChecked className="w-5 h-5 accent-indigo-600" />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-700 font-medium">Dark Mode</span>
-              <input type="checkbox" className="w-5 h-5 accent-indigo-600" />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-gray-700 font-medium">Two-Factor Auth</span>
-              <input type="checkbox" defaultChecked className="w-5 h-5 accent-indigo-600" />
-            </div>
-            <div className="pt-2">
-              <label className="block text-sm text-gray-600 mb-1">Currency</label>
-              <select className="w-full p-3 bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-indigo-500">
-                <option>INR (₹)</option>
-              </select>
-            </div>
-            <button
-              onClick={() => setActiveModal(null)}
-              className="w-full mt-4 py-3 bg-gray-900 text-white rounded-xl font-bold hover:bg-gray-800 transition shadow-lg"
-            >
-              Save Changes
-            </button>
-          </div>
-        );
 
       case 'Export': {
         const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -675,8 +647,9 @@ export default function Dashboard({ user, onLogout, onViewTransactions }: any) {
 
           {/* Settings Button */}
           <button
-            onClick={() => setActiveModal('Settings')}
+            onClick={() => { if (onNavigateToSettings) onNavigateToSettings(); }}
             className="flex items-center justify-center w-12 h-12 bg-gray-600 text-white rounded-xl hover:bg-gray-700 transition-colors"
+            title="Open Settings"
           >
             <Settings className="w-6 h-6" />
           </button>
@@ -794,34 +767,34 @@ export default function Dashboard({ user, onLogout, onViewTransactions }: any) {
             </div>
             <div className="space-y-2">
               {goals.length > 0 ? goals
-                .filter((goal, index, self) => 
+                .filter((goal, index, self) =>
                   index === self.findIndex((g) => g.name === goal.name)
                 )
                 .slice(0, 3)
                 .map((goal) => {
-                const progress = (goal.currentAmount / goal.targetAmount) * 100;
-                return (
-                  <div
-                    key={goal.id}
-                    className="p-3 rounded-xl bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-100"
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <p className="font-semibold text-gray-900 text-sm">{goal.name}</p>
-                      <p className="font-bold text-blue-600 text-sm">{progress.toFixed(0)}%</p>
+                  const progress = (goal.currentAmount / goal.targetAmount) * 100;
+                  return (
+                    <div
+                      key={goal.id}
+                      className="p-3 rounded-xl bg-gradient-to-r from-blue-50 to-cyan-50 border border-blue-100"
+                    >
+                      <div className="flex items-center justify-between mb-2">
+                        <p className="font-semibold text-gray-900 text-sm">{goal.name}</p>
+                        <p className="font-bold text-blue-600 text-sm">{progress.toFixed(0)}%</p>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div
+                          className="bg-gradient-to-r from-blue-500 to-cyan-500 h-2 rounded-full transition-all"
+                          style={{ width: `${Math.min(progress, 100)}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between mt-2">
+                        <p className="text-xs text-gray-600">Target: ₹{goal.targetAmount.toLocaleString()}</p>
+                        <p className="text-xs text-gray-600">Saved: ₹{goal.currentAmount.toLocaleString()}</p>
+                      </div>
                     </div>
-                    <div className="w-full bg-gray-200 rounded-full h-2">
-                      <div
-                        className="bg-gradient-to-r from-blue-500 to-cyan-500 h-2 rounded-full transition-all"
-                        style={{ width: `${Math.min(progress, 100)}%` }}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between mt-2">
-                      <p className="text-xs text-gray-600">Target: ₹{goal.targetAmount.toLocaleString()}</p>
-                      <p className="text-xs text-gray-600">Saved: ₹{goal.currentAmount.toLocaleString()}</p>
-                    </div>
-                  </div>
-                );
-              }) : <p className="text-gray-500 text-sm">No goals set yet</p>}
+                  );
+                }) : <p className="text-gray-500 text-sm">No goals set yet</p>}
             </div>
           </motion.div>
 

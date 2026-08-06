@@ -126,6 +126,18 @@
 
   body {
     @apply bg-background text-foreground;
+    /* Remove blue tap-highlight on mobile */
+    -webkit-tap-highlight-color: transparent;
+    /* Prevent text size adjustment after orientation change */
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Force hardware acceleration for critical animated layers */
+  .hw-accel {
+    transform: translate3d(0, 0, 0);
+    backface-visibility: hidden;
+    perspective: 1000px;
+    will-change: transform;
   }
 
   /**
@@ -171,6 +183,8 @@
     font-size: var(--text-base);
     font-weight: var(--font-weight-medium);
     line-height: 1.5;
+    /* Prevent double-tap zoom on buttons */
+    touch-action: manipulation;
   }
 
   input {
@@ -179,3 +193,34 @@
     line-height: 1.5;
   }
 }
+
+/* ── Safe Area / Mobile Utilities ───────────────────────────────────────── */
+
+/* Padding that accounts for iPhone notch / Android gesture bar */
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Bottom navigation sits above the home indicator on notched devices */
+.bottom-safe {
+  bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Scrollable content must not hide behind the fixed bottom nav */
+.scroll-pb-nav {
+  scroll-padding-bottom: calc(5rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* Hide scrollbars but keep functionality */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;  /* IE and Edge */
+  scrollbar-width: none;  /* Firefox */
+}
+

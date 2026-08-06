@@ -5,7 +5,15 @@
   "type": "module",
   "scripts": {
     "build": "vite build",
-    "dev": "vite"
+    "dev": "vite",
+    "android": "npm run build && npx cap sync android && npm run android:run",
+    "andriod": "npm run android",
+    "android:sync": "npx cap sync android",
+    "android:run": "run-android.bat",
+    "cap:add:android": "npx cap add android",
+    "backend:build": "cd backend && npm run build",
+    "backend:dev": "cd backend && npm run dev",
+    "full-build": "npm run build && npm run backend:build && npx cap sync android"
   },
   "dependencies": {
     "@emotion/react": "11.14.0",

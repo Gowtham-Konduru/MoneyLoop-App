@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 
 interface MoneyLoopLogoProps {
   size?: 'sm' | 'md' | 'lg' | 'xl';
@@ -48,26 +48,51 @@ export default function MoneyLoopLogo({
 
   return (
     <motion.div
-      className={`${sizeClasses[size]} ${className} flex items-center justify-center`}
+      whileHover={animated ? { scale: 1.08, rotate: 5 } : undefined}
+      transition={{ type: 'spring', stiffness: 300, damping: 15 }}
+      className={`${sizeClasses[size]} ${className} relative flex items-center justify-center`}
     >
+      {/* Animated gradient layer masked by the logo image */}
+      <div
+        className="absolute inset-0 bg-gradient-to-tr from-[#6366F1] via-[#A855F7] to-[#EC4899] transition-opacity duration-300"
+        style={{
+          WebkitMaskImage: 'url("/app%20logo.png")',
+          maskImage: 'url("/app%20logo.png")',
+          WebkitMaskSize: 'contain',
+          maskSize: 'contain',
+          WebkitMaskRepeat: 'no-repeat',
+          maskRepeat: 'no-repeat',
+          WebkitMaskPosition: 'center',
+          maskPosition: 'center',
+          animation: animated ? 'logo-gradient-flow 6s linear infinite' : 'none',
+          backgroundSize: '200% 200%',
+          opacity: imgLoaded ? 1 : 0,
+        }}
+      />
+      
+      {/* Hidden img to handle load/error events and maintain aspect ratio bounds */}
       <img
         src="/app%20logo.png"
         alt="MoneyLoop Logo"
-        className={`max-w-full max-h-full object-contain ${
-          imgLoaded ? 'opacity-100' : 'opacity-0'
-        } transition-opacity duration-300`}
+        className="max-w-full max-h-full object-contain opacity-0 pointer-events-none"
         onError={handleImageError}
         onLoad={handleImageLoad}
-        style={{
-          imageRendering: 'crisp-edges',
-          WebkitFontSmoothing: 'antialiased'
-        }}
       />
+
       {!imgLoaded && (
         <div className="absolute inset-0 bg-gradient-to-br from-[#1B4FFF]/20 to-[#00C896]/20 rounded-xl flex items-center justify-center">
           <div className="w-4 h-4 border-2 border-[#1B4FFF] border-t-transparent rounded-full animate-spin"></div>
         </div>
       )}
+
+      <style>{`
+        @keyframes logo-gradient-flow {
+          0% { background-position: 0% 50%; }
+          50% { background-position: 100% 50%; }
+          100% { background-position: 0% 50%; }
+        }
+      `}</style>
     </motion.div>
   );
 }
+

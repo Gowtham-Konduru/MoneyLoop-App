@@ -250,28 +250,24 @@ export default function AIChat({ onComplete }: { onComplete?: () => void }) {
   };
 
   return (
-    <div className="flex flex-col h-screen md:h-full max-w-6xl mx-auto p-2 md:p-4 pb-24 md:pb-6">
+    <div className="flex flex-col h-full max-w-6xl mx-auto p-2 md:p-4 w-full overflow-hidden">
       {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="mb-3 bg-gradient-to-r from-[#1B4FFF] to-[#00C896] rounded-2xl p-3 md:p-4 text-white shadow-xl relative overflow-hidden backdrop-blur-sm"
+        className="mb-3 bg-gradient-to-r from-[#1B4FFF] to-[#00C896] rounded-2xl p-3 md:p-4 text-white shadow-xl relative overflow-hidden flex-shrink-0"
       >
         <div className="absolute top-0 right-0 w-32 h-32 bg-white/10 rounded-full -mr-16 -mt-16" />
         <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full -ml-12 -mb-12" />
 
         <div className="relative z-10 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <motion.div
-              animate={{ rotate: [0, 10, -10, 0] }}
-              transition={{ duration: 2, repeat: Infinity, repeatDelay: 3 }}
-              className="p-3 bg-white/20 backdrop-blur-sm rounded-xl"
-            >
-              <MoneyLoopLogo size="md" className="text-white" />
-            </motion.div>
+          <div className="flex items-center gap-2 md:gap-3">
+            <div className="p-2 md:p-3 bg-white/20 backdrop-blur-sm rounded-xl">
+              <MoneyLoopLogo size="sm" className="text-white" />
+            </div>
             <div>
-              <h1 className="text-lg md:text-xl font-bold">MoneyLoop AI Assistant</h1>
-              <p className="text-white/80 text-xs mt-0.5">Your money. Your context. Your AI.</p>
+              <h1 className="text-base md:text-xl font-bold">AI Assistant</h1>
+              <p className="text-white/80 text-[10px] md:text-xs mt-0.5">Your financial partner</p>
             </div>
           </div>
           <motion.button
@@ -281,7 +277,7 @@ export default function AIChat({ onComplete }: { onComplete?: () => void }) {
             className="p-2 bg-white/20 backdrop-blur-sm rounded-xl hover:bg-white/30 transition-colors"
             title="Clear chat"
           >
-            <Trash2 className="w-5 h-5 text-white" />
+            <Trash2 className="w-4 h-4 md:w-5 h-5 text-white" />
           </motion.button>
         </div>
       </motion.div>
@@ -292,21 +288,21 @@ export default function AIChat({ onComplete }: { onComplete?: () => void }) {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="mb-3"
+          className="mb-4"
         >
-          <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none no-scrollbar">
+          <div className="flex gap-2.5 overflow-x-auto pb-2 scrollbar-none no-scrollbar">
             {quickQuestions.map((q, idx) => (
               <motion.button
                 key={idx}
                 whileHover={{ scale: 1.02, y: -2 }}
                 whileTap={{ scale: 0.98 }}
                 onClick={() => handleQuickQuestion(q.text)}
-                className="flex-shrink-0 flex items-center gap-3 p-3 px-5 bg-white border border-gray-100 rounded-2xl hover:border-indigo-300 hover:shadow-md transition-all text-left group"
+                className="flex-shrink-0 flex items-center gap-3.5 p-3.5 px-6 bg-white border border-gray-100 rounded-2xl hover:border-indigo-300 hover:shadow-md transition-all text-left group"
               >
-                <div className={`p-2.5 bg-gradient-to-br ${q.color} rounded-xl shadow-sm`}>
-                  <q.icon className="w-5 h-5 text-white" />
+                <div className={`p-3 bg-gradient-to-br ${q.color} rounded-xl shadow-sm`}>
+                  <q.icon className="w-6 h-6 text-white" />
                 </div>
-                <p className="text-sm font-semibold text-gray-700 group-hover:text-indigo-600 transition-colors whitespace-nowrap">
+                <p className="text-base font-bold text-gray-700 group-hover:text-indigo-600 transition-colors whitespace-nowrap">
                   {q.text}
                 </p>
               </motion.button>
@@ -316,7 +312,7 @@ export default function AIChat({ onComplete }: { onComplete?: () => void }) {
       )}
 
       {/* Messages Container */}
-      <div className="flex-1 overflow-y-auto mb-3 space-y-3 scrollbar-thin scrollbar-thumb-indigo-300 scrollbar-track-transparent">
+      <div className="flex-1 overflow-y-auto mb-3 space-y-4 pr-1 scrollbar-thin scrollbar-thumb-indigo-200 scrollbar-track-transparent">
         <AnimatePresence>
           {messages.map((message) => (
             <motion.div
@@ -429,48 +425,31 @@ export default function AIChat({ onComplete }: { onComplete?: () => void }) {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-white border border-gray-200 rounded-2xl p-2 shadow-lg"
+        className="bg-white border border-gray-100 rounded-2xl p-2 shadow-xl flex-shrink-0"
       >
-        <div className="flex gap-3">
-          <button className="p-2 hover:bg-gray-100 rounded-xl transition-colors">
-            <Paperclip className="w-4 h-4 text-gray-600" />
-          </button>
+        <div className="flex gap-2 items-center">
           <input
             type="text"
             value={inputValue}
             onChange={(e) => setInputValue(e.target.value)}
             onKeyPress={(e) => e.key === 'Enter' && handleSendMessage()}
-            placeholder={awaitingSalary ? "Enter your monthly salary (e.g., 50000)..." : "Ask me anything about your finances..."}
-            className="flex-1 px-3 py-2 bg-transparent border-none outline-none text-gray-800 placeholder-gray-400 text-sm"
+            placeholder={awaitingSalary ? "Type your salary..." : "Ask me anything..."}
+            className="flex-1 px-3 py-2.5 bg-gray-50 border-none rounded-xl outline-none text-gray-800 placeholder-gray-400 text-sm font-medium"
           />
-          <button className="p-2 hover:bg-gray-100 rounded-xl transition-colors">
-            <Mic className="w-4 h-4 text-gray-600" />
-          </button>
           <motion.button
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
             onClick={() => handleSendMessage()}
             disabled={!inputValue.trim()}
-            className={`p-2 rounded-xl transition-all ${
+            className={`p-3 rounded-xl transition-all ${
               inputValue.trim()
-                ? 'bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-lg shadow-indigo-500/30'
+                ? 'bg-gradient-to-r from-[#1B4FFF] to-[#00C896] text-white shadow-lg'
                 : 'bg-gray-100 text-gray-400'
             }`}
           >
             <Send className="w-5 h-5" />
           </motion.button>
         </div>
-      </motion.div>
-
-      {/* AI Info Badge */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 0.5 }}
-        className="flex items-center justify-center gap-2 mt-2 text-xs text-gray-500"
-      >
-        <Sparkles className="w-4 h-4 text-purple-500" />
-        <span>AI responses are generated using advanced RAG technology for accurate financial insights</span>
       </motion.div>
     </div>
   );

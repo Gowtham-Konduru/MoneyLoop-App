@@ -4,10 +4,10 @@ import { logger } from '../utils/logger';
 // MySQL Database connection
 export class MySQLDatabase {
   private static instance: MySQLDatabase;
-  private connection: mysql.Connection | null = null;
+  private pool: mysql.Pool | null = null;
 
   public constructor() {
-    this.connect();
+    this.init();
   }
 
   public static getInstance(): MySQLDatabase {
@@ -17,7 +17,7 @@ export class MySQLDatabase {
     return MySQLDatabase.instance;
   }
 
-  private async connect(): Promise<void> {
+  private async init(): Promise<void> {
     try {
       const dbName = process.env.DB_NAME || 'moneyloop';
       
@@ -26,45 +26,53 @@ export class MySQLDatabase {
         host: process.env.DB_HOST || 'localhost',
         port: parseInt(process.env.DB_PORT || '3306'),
         user: process.env.DB_USER || 'root',
-        password: process.env.DB_PASSWORD || 'gowtham@1',
+        password: process.env.DB_PASSWORD,
       });
       await tempConnection.execute(`CREATE DATABASE IF NOT EXISTS \`${dbName}\``);
       await tempConnection.end();
 
-      // Now connect with the database
-      this.connection = await mysql.createConnection({
+      // Create connection pool
+      this.pool = mysql.createPool({
         host: process.env.DB_HOST || 'localhost',
         port: parseInt(process.env.DB_PORT || '3306'),
         user: process.env.DB_USER || 'root',
-        password: process.env.DB_PASSWORD || 'gowtham@1',
+        password: process.env.DB_PASSWORD,
         database: dbName,
+        waitForConnections: true,
+        connectionLimit: 10,
+        queueLimit: 0,
         multipleStatements: true
       });
 
-      await this.connection.ping();
-      logger.info('MySQL database connected successfully');
+      logger.info('MySQL connection pool created successfully');
       
       // Initialize tables
       await this.initializeTables();
     } catch (error) {
-      logger.error('Database connection failed:', error);
+      logger.error('Database pool initialization failed:', error);
       throw error;
     }
   }
 
-  public async getConnection(): Promise<mysql.Connection> {
-    if (!this.connection) {
-      await this.connect();
+  public async getPool(): Promise<mysql.Pool> {
+    if (!this.pool) {
+      await this.init();
     }
-    return this.connection!;
+    return this.pool!;
+  }
+
+  // Helper to get a single connection from pool if needed (e.g. for transactions)
+  public async getConnection(): Promise<mysql.PoolConnection> {
+    const pool = await this.getPool();
+    return await pool.getConnection();
   }
 
   private async initializeTables(): Promise<void> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     
     try {
       // Create users table
-      await connection.execute(`
+      await pool.execute(`
         CREATE TABLE IF NOT EXISTS users (
           user_id INT AUTO_INCREMENT PRIMARY KEY,
           email VARCHAR(255) UNIQUE NOT NULL,
@@ -76,7 +84,7 @@ export class MySQLDatabase {
       `);
 
       // Create transactions table
-      await connection.execute(`
+      await pool.execute(`
         CREATE TABLE IF NOT EXISTS transactions (
           id INT AUTO_INCREMENT PRIMARY KEY,
           user_id INT NOT NULL,
@@ -95,7 +103,7 @@ export class MySQLDatabase {
       `);
 
       // Create budgets table
-      await connection.execute(`
+      await pool.execute(`
         CREATE TABLE IF NOT EXISTS budgets (
           id INT AUTO_INCREMENT PRIMARY KEY,
           user_id INT NOT NULL,
@@ -114,7 +122,7 @@ export class MySQLDatabase {
       `);
 
       // Create notifications table
-      await connection.execute(`
+      await pool.execute(`
         CREATE TABLE IF NOT EXISTS notifications (
           id INT AUTO_INCREMENT PRIMARY KEY,
           user_id INT NOT NULL,
@@ -128,7 +136,7 @@ export class MySQLDatabase {
       `);
 
       // Create otp table for password reset
-      await connection.execute(`
+      await pool.execute(`
         CREATE TABLE IF NOT EXISTS otp (
           id INT AUTO_INCREMENT PRIMARY KEY,
           email VARCHAR(255) NOT NULL,
@@ -142,14 +150,14 @@ export class MySQLDatabase {
 
       // Check if we need to migrate from phone_number to email (for existing tables)
       try {
-        const [columns] = await connection.execute(`
+        const [columns] = await pool.execute(`
           SHOW COLUMNS FROM otp WHERE Field = 'phone_number'
         `);
         
         if ((columns as any[]).length > 0) {
           logger.info('Migrating OTP table from phone_number to email');
           // Drop old phone_number column if it exists
-          await connection.execute(`
+          await pool.execute(`
             ALTER TABLE otp DROP COLUMN phone_number
           `);
         }
@@ -159,7 +167,7 @@ export class MySQLDatabase {
       }
 
       // Create goals table (checking if it exists elsewhere in the file)
-      await connection.execute(`
+      await pool.execute(`
         CREATE TABLE IF NOT EXISTS goals (
           id INT AUTO_INCREMENT PRIMARY KEY,
           user_id INT NOT NULL,
@@ -175,7 +183,7 @@ export class MySQLDatabase {
       `);
 
       // Create user_preferences table
-      await connection.execute(`
+      await pool.execute(`
         CREATE TABLE IF NOT EXISTS user_preferences (
           id INT AUTO_INCREMENT PRIMARY KEY,
           user_id INT UNIQUE NOT NULL,
@@ -189,6 +197,21 @@ export class MySQLDatabase {
           FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
         )
       `);
+
+      // Add subscription_tier column if it doesn't exist
+      try {
+        const [columns] = await pool.execute(`
+          SHOW COLUMNS FROM users LIKE 'subscription_tier'
+        `);
+        if ((columns as any[]).length === 0) {
+          logger.info('Adding subscription_tier column to users table');
+          await pool.execute(`
+            ALTER TABLE users ADD COLUMN subscription_tier VARCHAR(50) DEFAULT 'free'
+          `);
+        }
+      } catch (colError) {
+        logger.error('Failed to add subscription_tier column:', colError);
+      }
 
       logger.info('Database tables initialized successfully');
     } catch (error) {
@@ -204,8 +227,8 @@ export class MySQLDatabase {
     phone_number?: string;
     password: string;
   }): Promise<any> {
-    const connection = await this.getConnection();
-    const [result] = await connection.execute(`
+    const pool = await this.getPool();
+    const [result] = await pool.execute(`
       INSERT INTO users (email, username, phone_number, password)
       VALUES (?, ?, ?, ?)
     `, [
@@ -219,8 +242,8 @@ export class MySQLDatabase {
   }
 
   async getUserByEmail(email: string): Promise<any> {
-    const connection = await this.getConnection();
-    const [rows] = await connection.execute(`
+    const pool = await this.getPool();
+    const [rows] = await pool.execute(`
       SELECT * FROM users WHERE email = ?
     `, [email]);
     
@@ -228,8 +251,8 @@ export class MySQLDatabase {
   }
 
   async getUserByIdentifier(identifier: string): Promise<any> {
-    const connection = await this.getConnection();
-    const [rows] = await connection.execute(`
+    const pool = await this.getPool();
+    const [rows] = await pool.execute(`
       SELECT * FROM users 
       WHERE email = ? OR username = ? OR phone_number = ?
     `, [identifier, identifier, identifier]);
@@ -238,9 +261,9 @@ export class MySQLDatabase {
   }
 
   async getUserById(id: number): Promise<any> {
-    const connection = await this.getConnection();
-    const [rows] = await connection.execute(`
-      SELECT user_id, email, username, phone_number, created_at
+    const pool = await this.getPool();
+    const [rows] = await pool.execute(`
+      SELECT user_id, email, username, phone_number, created_at, subscription_tier
       FROM users WHERE user_id = ?
     `, [id]);
     
@@ -248,9 +271,9 @@ export class MySQLDatabase {
   }
 
   async isEmailEligibleForPasswordReset(email: string): Promise<{ exists: boolean; isOldEnough: boolean; user?: any }> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     try {
-      const [rows] = await connection.execute(`
+      const [rows] = await pool.execute(`
         SELECT user_id, email, username, created_at
         FROM users WHERE email = ?
       `, [email]);
@@ -261,18 +284,13 @@ export class MySQLDatabase {
         return { exists: false, isOldEnough: false };
       }
       
-      // Check if account is at least 1 year old
-      const oneYearAgo = new Date();
-      oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
-      const accountCreatedDate = new Date(user.created_at);
-      const isOldEnough = accountCreatedDate <= oneYearAgo;
+      // Fixed glitch: Removed 1-year eligibility requirement for password reset
+      const isOldEnough = true;
       
       logger.info(`Email eligibility check for ${email}:`, {
         exists: true,
-        accountCreatedDate: accountCreatedDate.toISOString(),
-        oneYearAgo: oneYearAgo.toISOString(),
-        isOldEnough,
-        daysSinceCreation: Math.floor((new Date().getTime() - accountCreatedDate.getTime()) / (1000 * 60 * 60 * 24))
+        accountCreatedDate: user.created_at,
+        isOldEnough
       });
       
       return { 
@@ -292,7 +310,7 @@ export class MySQLDatabase {
   }
 
   async updateUser(id: number, updates: Partial<any>): Promise<boolean> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     const fields = [];
     const values = [];
     
@@ -306,7 +324,7 @@ export class MySQLDatabase {
     if (fields.length === 0) return false;
     
     values.push(id);
-    const [result] = await connection.execute(`
+    const [result] = await pool.execute(`
       UPDATE users SET ${fields.join(', ')} WHERE user_id = ?
     `, values);
     
@@ -325,8 +343,8 @@ export class MySQLDatabase {
     tags?: string[];
     attachments?: string[];
   }): Promise<any> {
-    const connection = await this.getConnection();
-    const [result] = await connection.execute(`
+    const pool = await this.getPool();
+    const [result] = await pool.execute(`
       INSERT INTO transactions (user_id, amount, type, category, description, date, account, tags, attachments)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `, [
@@ -345,7 +363,7 @@ export class MySQLDatabase {
   }
 
   async getTransactionsByUserId(userId: number, filters?: any): Promise<any[]> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     let query = `
       SELECT * FROM transactions 
       WHERE user_id = ?
@@ -369,12 +387,12 @@ export class MySQLDatabase {
     
     query += ` ORDER BY date DESC`;
     
-    const [rows] = await connection.execute(query, params);
+    const [rows] = await pool.execute(query, params);
     return rows as any[];
   }
 
   async getTransactionStats(userId: number, dateFilter?: string): Promise<any> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     let dateCondition = '';
     const params: any[] = [userId];
     
@@ -383,7 +401,7 @@ export class MySQLDatabase {
       params.push(dateFilter);
     }
     
-    const [rows] = await connection.execute(`
+    const [rows] = await pool.execute(`
       SELECT 
         SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as total_income,
         SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as total_expenses,
@@ -413,8 +431,8 @@ export class MySQLDatabase {
     end_date: string;
     categories: string[];
   }): Promise<any> {
-    const connection = await this.getConnection();
-    const [result] = await connection.execute(`
+    const pool = await this.getPool();
+    const [result] = await pool.execute(`
       INSERT INTO budgets (user_id, name, amount, period, start_date, end_date, categories)
       VALUES (?, ?, ?, ?, ?, ?, ?)
     `, [
@@ -431,7 +449,7 @@ export class MySQLDatabase {
   }
 
   async getBudgetsByUserId(userId: number, filters?: any): Promise<any[]> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     let query = `
       SELECT * FROM budgets 
       WHERE user_id = ?
@@ -450,13 +468,13 @@ export class MySQLDatabase {
     
     query += ` ORDER BY created_at DESC`;
     
-    const [rows] = await connection.execute(query, params);
+    const [rows] = await pool.execute(query, params);
     return rows as any[];
   }
 
   async getBudgetSummary(userId: number): Promise<any> {
-    const connection = await this.getConnection();
-    const [rows] = await connection.execute(`
+    const pool = await this.getPool();
+    const [rows] = await pool.execute(`
       SELECT 
         COUNT(*) as total_budgets,
         SUM(CASE WHEN is_active = 1 THEN 1 ELSE 0 END) as active_budgets,
@@ -475,8 +493,8 @@ export class MySQLDatabase {
   }
 
   async deleteBudget(id: number): Promise<boolean> {
-    const connection = await this.getConnection();
-    const [result] = await connection.execute(`
+    const pool = await this.getPool();
+    const [result] = await pool.execute(`
       DELETE FROM budgets WHERE id = ?
     `, [id]);
     
@@ -484,7 +502,7 @@ export class MySQLDatabase {
   }
 
   async updateBudget(id: number, updates: any): Promise<boolean> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     const fields = [];
     const values = [];
     
@@ -498,7 +516,7 @@ export class MySQLDatabase {
     if (fields.length === 0) return false;
     
     values.push(id);
-    const [result] = await connection.execute(`
+    const [result] = await pool.execute(`
       UPDATE budgets SET ${fields.join(', ')} WHERE id = ?
     `, values);
     
@@ -506,8 +524,8 @@ export class MySQLDatabase {
   }
 
   async getBudgetById(id: number): Promise<any> {
-    const connection = await this.getConnection();
-    const [rows] = await connection.execute(`
+    const pool = await this.getPool();
+    const [rows] = await pool.execute(`
       SELECT * FROM budgets WHERE id = ?
     `, [id]);
     
@@ -523,8 +541,8 @@ export class MySQLDatabase {
     notifications?: string;
     theme?: string;
   }): Promise<any> {
-    const connection = await this.getConnection();
-    const [result] = await connection.execute(`
+    const pool = await this.getPool();
+    const [result] = await pool.execute(`
       INSERT INTO user_preferences (user_id, currency, language, timezone, notifications, theme)
       VALUES (?, ?, ?, ?, ?, ?)
     `, [
@@ -540,8 +558,8 @@ export class MySQLDatabase {
   }
 
   async getUserPreferencesByUserId(userId: number): Promise<any> {
-    const connection = await this.getConnection();
-    const [rows] = await connection.execute(`
+    const pool = await this.getPool();
+    const [rows] = await pool.execute(`
       SELECT * FROM user_preferences WHERE user_id = ?
     `, [userId]);
     
@@ -549,8 +567,8 @@ export class MySQLDatabase {
   }
 
   async getNotificationsByUserId(userId: number): Promise<any[]> {
-    const connection = await this.getConnection();
-    const [rows] = await connection.execute(
+    const pool = await this.getPool();
+    const [rows] = await pool.execute(
       'SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 50',
       [userId]
     );
@@ -558,8 +576,8 @@ export class MySQLDatabase {
   }
 
   async markNotificationAsRead(id: number, userId: number): Promise<boolean> {
-    const connection = await this.getConnection();
-    const [result] = await connection.execute(
+    const pool = await this.getPool();
+    const [result] = await pool.execute(
       'UPDATE notifications SET is_read = TRUE WHERE id = ? AND user_id = ?',
       [id, userId]
     );
@@ -572,8 +590,8 @@ export class MySQLDatabase {
     message: string;
     type?: 'info' | 'warning' | 'success' | 'error';
   }): Promise<any> {
-    const connection = await this.getConnection();
-    const [result] = await connection.execute(
+    const pool = await this.getPool();
+    const [result] = await pool.execute(
       'INSERT INTO notifications (user_id, title, message, type) VALUES (?, ?, ?, ?)',
       [data.user_id, data.title, data.message, data.type || 'info']
     );
@@ -581,7 +599,7 @@ export class MySQLDatabase {
   }
 
   async updateUserPreferences(userId: number, updates: Partial<any>): Promise<boolean> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     const fields = [];
     const values = [];
     
@@ -595,7 +613,7 @@ export class MySQLDatabase {
     if (fields.length === 0) return false;
     
     values.push(userId);
-    const [result] = await connection.execute(`
+    const [result] = await pool.execute(`
       UPDATE user_preferences SET ${fields.join(', ')} WHERE user_id = ?
     `, values);
     
@@ -604,7 +622,7 @@ export class MySQLDatabase {
 
   // Analytics methods
   async getDashboardAnalytics(userId: number, period?: string): Promise<any> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     let dateFilter = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     
     if (period === '7d') dateFilter = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
@@ -614,7 +632,7 @@ export class MySQLDatabase {
     const dateStr = dateFilter.toISOString().split('T')[0];
 
     // Get transaction stats
-    const [transactionStats] = await connection.execute(`
+    const [transactionStats] = await pool.execute(`
       SELECT 
         SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as totalIncome,
         SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END) as totalExpenses,
@@ -625,7 +643,7 @@ export class MySQLDatabase {
     `, [userId, dateStr]);
 
     // Get category breakdown
-    const [categoryBreakdown] = await connection.execute(`
+    const [categoryBreakdown] = await pool.execute(`
       SELECT 
         category,
         SUM(amount) as total_amount,
@@ -638,7 +656,7 @@ export class MySQLDatabase {
     `, [userId, dateStr]);
 
     // Get monthly trends
-    const [monthlyTrends] = await connection.execute(`
+    const [monthlyTrends] = await pool.execute(`
       SELECT 
         DATE_FORMAT(date, '%Y-%m') as month,
         SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END) as income,
@@ -652,7 +670,7 @@ export class MySQLDatabase {
     `, [userId, dateStr]);
 
     // Get budget summary
-    const [budgetSummary] = await connection.execute(`
+    const [budgetSummary] = await pool.execute(`
       SELECT 
         DATE_FORMAT(start_date, '%Y-%m') as period,
         SUM(amount) as total_budgeted,
@@ -691,11 +709,11 @@ export class MySQLDatabase {
   }
 
   async getSpendingPatterns(userId: number, months: number = 6): Promise<any> {
-    const connection = await this.getConnection();
+    const pool = await this.getPool();
     const dateFilter = new Date(Date.now() - months * 30 * 24 * 60 * 60 * 1000);
     const dateStr = dateFilter.toISOString().split('T')[0];
 
-    const [patterns] = await connection.execute(`
+    const [patterns] = await pool.execute(`
       SELECT 
         DATE_FORMAT(date, '%Y-%m') as month,
         category,
@@ -718,17 +736,17 @@ export class MySQLDatabase {
       logger.info(`Storing OTP for email: ${email}, OTP: ${otp}`);
       
       // First try database storage
-      const connection = await this.getConnection();
+      const pool = await this.getPool();
       
       // Delete any existing OTP for this email
-      await connection.execute(`
+      await pool.execute(`
         DELETE FROM otp WHERE email = ?
       `, [email]);
       
       // Store new OTP with 5-minute expiration
       const expiresAt = new Date(Date.now() + 5 * 60 * 1000);
       
-      const [result] = await connection.execute(`
+      const [result] = await pool.execute(`
         INSERT INTO otp (email, otp, expires_at)
         VALUES (?, ?, ?)
       `, [email, otp, expiresAt]);
@@ -759,8 +777,8 @@ export class MySQLDatabase {
   async verifyOtp(email: string, otp: string): Promise<boolean> {
     try {
       // First try database verification
-      const connection = await this.getConnection();
-      const [rows] = await connection.execute(`
+      const pool = await this.getPool();
+      const [rows] = await pool.execute(`
         SELECT * FROM otp 
         WHERE email = ? AND otp = ? AND expires_at > NOW()
       `, [email, otp]);
@@ -797,8 +815,8 @@ export class MySQLDatabase {
   async deleteOtp(email: string): Promise<boolean> {
     try {
       // Delete from database
-      const connection = await this.getConnection();
-      const [result] = await connection.execute(`
+      const pool = await this.getPool();
+      const [result] = await pool.execute(`
         DELETE FROM otp WHERE email = ?
       `, [email]);
       
@@ -827,18 +845,20 @@ export class MySQLDatabase {
       
       await connection.commit();
       logger.info(`Successfully reset all financial data for user ID: ${userId}`);
+      connection.release(); // Important to release the connection
       return true;
     } catch (error) {
       await connection.rollback();
       logger.error(`Failed to reset data for user ID: ${userId}`, error);
+      connection.release();
       throw error;
     }
   }
 
   async close(): Promise<void> {
-    if (this.connection) {
-      await this.connection.end();
-      logger.info('Database connection closed');
+    if (this.pool) {
+      await this.pool.end();
+      logger.info('Database connection pool closed');
     }
   }
 }

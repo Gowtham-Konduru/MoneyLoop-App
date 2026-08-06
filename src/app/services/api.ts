@@ -1,6 +1,41 @@
 import { ApiResponse, AuthTokens, User, Transaction, Budget, Analytics } from '../types/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3001/api/v1';
+const getBaseURL = () => {
+  let url = 'http://localhost:3001/api/v1';
+
+  // 1. Manual override (Saved via Gear Icon)
+  try {
+    const override = localStorage.getItem('API_BASE_URL_OVERRIDE');
+    if (override) url = override;
+  } catch (e) {}
+
+  // 2. Env variable
+  if (import.meta.env.VITE_API_URL && !localStorage.getItem('API_BASE_URL_OVERRIDE')) {
+    url = import.meta.env.VITE_API_URL;
+  }
+
+  // 3. Mobile fallback - If no override and on Capacitor
+  const isCapacitor = typeof window !== 'undefined' && (window as any).Capacitor?.isNativePlatform();
+  if (isCapacitor && !localStorage.getItem('API_BASE_URL_OVERRIDE')) {
+    // Priority: your specific computer IP
+    url = 'http://10.227.33.113:3001/api/v1';
+  }
+
+  // AUTO-FIX: Ensure URL has port and api path if it looks like just an IP
+  if (url.startsWith('http') && !url.includes(':3001') && !url.includes(':443')) {
+    url = url.split('/api')[0]; // strip existing if partial
+    if (url.endsWith('/')) url = url.slice(0, -1);
+    url = `${url}:3001/api/v1`;
+  } else if (url.startsWith('http') && !url.includes('/api/v1')) {
+    if (url.endsWith('/')) url = url.slice(0, -1);
+    url = `${url}/api/v1`;
+  }
+
+  console.log('[API] Final Base URL:', url);
+  return url;
+};
+
+const API_BASE_URL = getBaseURL();
 
 export class ApiService {
   private static instance: ApiService;
@@ -22,7 +57,8 @@ export class ApiService {
     options: RequestInit = {}
   ): Promise<ApiResponse<T>> {
     const url = `${this.baseURL}${endpoint}`;
-    
+    console.log(`[API Request] ${options.method || 'GET'} ${url}`);
+
     const config: RequestInit = {
       headers: {
         'Content-Type': 'application/json',
@@ -49,8 +85,12 @@ export class ApiService {
       }
 
       return data;
-    } catch (error) {
+    } catch (error: any) {
       console.error('API Error:', error);
+      // Detailed error for "Failed to fetch" which is usually a network/CORS issue
+      if (error.message === 'Failed to fetch') {
+        throw new Error(`Cannot connect to server at ${this.baseURL}. Ensure the backend is running and your device can reach this IP.`);
+      }
       throw error;
     }
   }
@@ -96,8 +136,8 @@ export class ApiService {
   async googleLogin(token: string): Promise<ApiResponse<{ user: User; token: string }>> {
     // ID tokens are JWTs and always have 3 segments separated by dots.
     // Access tokens can have dots but usually don't have exactly 3 segments.
-    const body = (token.split('.').length === 3) 
-      ? { idToken: token } 
+    const body = (token.split('.').length === 3)
+      ? { idToken: token }
       : { accessToken: token };
 
     const response = await this.request<{ user: User; token: string }>('/auth/google-login', {
@@ -230,10 +270,10 @@ export class ApiService {
     type?: string;
     search?: string;
   }): Promise<ApiResponse<{ transactions: Transaction[]; pagination: any }>> {
-    const queryString = params 
+    const queryString = params
       ? `?${new URLSearchParams(params as any).toString()}`
       : '';
-    
+
     return this.request<{ transactions: Transaction[]; pagination: any }>(`/transactions${queryString}`);
   }
 
@@ -275,10 +315,10 @@ export class ApiService {
   }
 
   async getCategoryBreakdown(params?: { type?: string }): Promise<ApiResponse<{ categoryBreakdown: any[] }>> {
-    const queryString = params 
+    const queryString = params
       ? `?${new URLSearchParams(params).toString()}`
       : '';
-    
+
     return this.request<{ categoryBreakdown: any[] }>(`/transactions/stats/categories${queryString}`);
   }
 
@@ -287,10 +327,10 @@ export class ApiService {
     isActive?: boolean;
     period?: string;
   }): Promise<ApiResponse<{ budgets: Budget[] }>> {
-    const queryString = params 
+    const queryString = params
       ? `?${new URLSearchParams(params as any).toString()}`
       : '';
-    
+
     return this.request<{ budgets: Budget[] }>(`/budgets${queryString}`);
   }
 
@@ -335,18 +375,18 @@ export class ApiService {
 
   // Analytics methods
   async getDashboardAnalytics(params?: { period?: string }): Promise<ApiResponse<{ analytics: Analytics }>> {
-    const queryString = params 
+    const queryString = params
       ? `?${new URLSearchParams(params).toString()}`
       : '';
-    
+
     return this.request<{ analytics: Analytics }>(`/analytics/dashboard${queryString}`);
   }
 
   async getSpendingPatterns(params?: { months?: number }): Promise<ApiResponse<{ patterns: any }>> {
-    const queryString = params 
+    const queryString = params
       ? `?${new URLSearchParams(params as any).toString()}`
       : '';
-    
+
     return this.request<{ patterns: any }>(`/analytics/spending-patterns${queryString}`);
   }
 
@@ -361,6 +401,21 @@ export class ApiService {
   async resetUserData(): Promise<ApiResponse<null>> {
     return this.request<null>('/users/profile/reset-data', {
       method: 'POST',
+    });
+  }
+
+  // Payment / Subscription methods
+  async createCheckoutSession(plan: 'pro' | 'family'): Promise<ApiResponse<{ url: string; sessionId: string }>> {
+    return this.request<{ url: string; sessionId: string }>('/payment/create-checkout-session', {
+      method: 'POST',
+      body: JSON.stringify({ plan }),
+    });
+  }
+
+  async claimSubscription(plan: 'pro' | 'family', sessionId: string): Promise<ApiResponse<{ subscriptionTier: string }>> {
+    return this.request<{ subscriptionTier: string }>('/payment/claim', {
+      method: 'POST',
+      body: JSON.stringify({ plan, sessionId }),
     });
   }
 

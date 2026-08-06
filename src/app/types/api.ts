@@ -23,6 +23,8 @@ export interface User {
   createdAt: string;
   isEmailVerified: boolean;
   lastLoginAt?: string;
+  subscriptionTier?: string;
+  subscription_tier?: string;
 }
 
 export interface UserPreferences {
