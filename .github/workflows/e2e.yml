@@ -97,8 +97,7 @@ jobs:
         run: |
           echo "Compiling master report for 1800 total tests..."
           mkdir -p master-test-report-1800
-          cp selenium-tests/*.xlsx master-test-report-1800/ || true
-          cp appium-tests/*.xlsx master-test-report-1800/ || true
+          cp test-reports/*.xlsx master-test-report-1800/ || true
           echo "Report generated and deployed successfully."
       - name: Upload Master Test Report Artifact
         uses: actions/upload-artifact@v4
